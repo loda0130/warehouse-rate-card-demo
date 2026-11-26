@@ -3,143 +3,265 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>电商管理后台</title>
+  <title>海外仓物流价卡 Demo</title>
   <link rel="stylesheet" href="./styles.css">
-  <script src="./app.js" defer></script>
+  <link rel="stylesheet" href="./warehouse.css">
+  <script src="./rate-card-model.js" defer></script>
+  <script src="./rate-card-xlsx.js" defer></script>
+  <script src="./warehouse.js" defer></script>
 </head>
 <body>
   <header class="masthead">
     <div class="container masthead-content">
-      <span class="workspace-name">电商管理后台</span>
+      <a class="workspace-name" href="#products">商家管理后台</a>
       <nav class="top-nav" aria-label="顶部导航">
-        <a href="#workspace">工作台</a>
+        <a href="#products" aria-current="page">工作台</a>
         <a href="./components.html">组件库</a>
       </nav>
     </div>
   </header>
 
-  <div class="container workspace">
+  <div class="container workspace warehouse">
     <aside class="panel sidebar">
+      <label class="field shop-field">当前店铺 <select id="shop"></select></label>
       <nav aria-label="左侧菜单">
-        <a href="#records">记录列表</a>
-        <a href="#filters">筛选记录</a>
+        <a id="products-nav" href="#products">商品管理</a>
+        <a id="rates-nav" href="#rate-cards">物流价卡模板</a>
       </nav>
     </aside>
 
     <main id="workspace" tabindex="-1">
       <nav class="breadcrumb" aria-label="面包屑">
         <ol>
-          <li><span>电商管理后台</span></li>
-          <li aria-current="page">工作台</li>
+          <li><span id="shop-name"></span></li>
+          <li id="location" aria-current="page"></li>
         </ol>
       </nav>
-      <h1>管理工作台</h1>
 
-      <section id="records" class="panel" aria-labelledby="records-heading">
-        <div class="panel-header">
-          <div class="section-title">
-            <h2 id="records-heading">记录列表</h2>
-            <span id="record-count" class="count" aria-live="polite"></span>
+      <section id="products" aria-labelledby="products-title">
+        <h1 id="products-title" tabindex="-1">商品管理</h1>
+        <div class="panel">
+          <div class="panel-header">
+            <div class="section-title">
+              <h2 id="products-heading">商品列表</h2>
+              <span id="product-count" class="count"></span>
+            </div>
+            <button id="add-product" class="button button-primary" type="button">新增商品</button>
           </div>
-          <div class="actions">
-            <button id="add-record" class="button button-primary" type="button">新增记录</button>
-          </div>
-        </div>
-
-        <form id="filters" class="filters" aria-label="筛选记录">
-          <label class="field search-field" for="record-search">
-            记录名称
-            <input id="record-search" type="search" placeholder="输入记录名称">
-          </label>
-          <label class="field status-field" for="status-filter">
-            状态
-            <select id="status-filter">
-              <option value="">全部状态</option>
-            </select>
-          </label>
-          <button class="button button-secondary" type="reset">清除筛选</button>
-        </form>
-
-        <div class="table-scroll" role="region" aria-label="记录列表数据" tabindex="0">
-          <table aria-labelledby="records-heading">
-            <thead>
-              <tr>
-                <th scope="col">记录名称</th>
-                <th scope="col">说明</th>
-                <th scope="col">状态</th>
+          <div class="table-scroll" role="region" aria-label="商品列表" tabindex="0">
+            <table aria-labelledby="products-heading">
+              <thead><tr>
+                <th scope="col">商品</th><th scope="col">状态</th><th scope="col">运费方式</th>
                 <th scope="col" class="action-cell">操作</th>
-              </tr>
-            </thead>
-            <tbody id="record-rows"></tbody>
-          </table>
-        </div>
-
-        <div class="panel-footer">
-          <p id="feedback" class="feedback" role="status"></p>
-          <nav class="pagination" aria-label="记录分页">
-            <button id="previous-page" class="button button-secondary" type="button">上一页</button>
-            <span id="page-position" aria-live="polite"></span>
-            <button id="next-page" class="button button-secondary" type="button">下一页</button>
-          </nav>
+              </tr></thead>
+              <tbody id="product-rows"></tbody>
+            </table>
+          </div>
         </div>
       </section>
+
+      <section id="rate-cards" aria-labelledby="rates-title" hidden>
+        <h1 id="rates-title" tabindex="-1">物流价卡模板管理</h1>
+        <div class="panel panel-header commission-panel">
+          <div class="section-title"><strong id="shop-commission"></strong><span class="muted">适用于该店全部模板</span></div>
+          <button id="edit-commission" type="button" class="button button-text">修改佣金率</button>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <div class="section-title">
+              <h2 id="rates-heading">物流价卡模板</h2>
+              <span id="rate-count" class="count" aria-live="polite"></span>
+            </div>
+            <div class="actions">
+              <button id="resume-product" class="button button-secondary" type="button" hidden>返回商品草稿</button>
+              <button id="add-rate" class="button button-primary" type="button">新增模板</button>
+            </div>
+          </div>
+          <div class="table-scroll" role="region" aria-label="价卡模板列表" tabindex="0">
+            <table aria-labelledby="rates-heading">
+              <thead><tr>
+                <th scope="col">模板名称</th><th scope="col">销售国家</th><th scope="col">状态</th>
+                <th scope="col" class="action-cell">操作</th>
+              </tr></thead>
+              <tbody id="rate-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <p id="feedback" class="feedback workspace-feedback" role="status"></p>
     </main>
   </div>
 
-  <template id="record-row">
-    <tr>
-      <td><span class="record-name"></span><span class="record-id"></span></td>
-      <td class="record-description"></td>
-      <td><span class="badge"></span></td>
-      <td class="action-cell">
-        <div class="actions">
-          <button class="button button-edit" type="button" data-action="edit">编辑</button>
-          <button class="button button-delete" type="button" data-action="delete">删除</button>
-        </div>
-      </td>
-    </tr>
-  </template>
-
-  <dialog id="edit-dialog" aria-labelledby="edit-heading">
-    <form id="edit-form">
-      <div class="dialog-heading">
-        <h2 id="edit-heading">编辑记录</h2>
-      </div>
+  <dialog id="commission-dialog" aria-labelledby="commission-title">
+    <form id="commission-form" novalidate>
+      <header class="dialog-heading"><h2 id="commission-title">修改店铺佣金率</h2></header>
       <div class="form-fields">
-        <label class="field" for="edit-name">
-          记录名称
-          <input id="edit-name" name="name" required maxlength="60" autofocus>
+        <label class="field field-wide">店铺佣金率（%）
+          <input id="commission-input" inputmode="decimal" required autofocus>
         </label>
-        <label class="field" for="edit-status">
-          状态
-          <select id="edit-status" name="status" required></select>
-        </label>
-        <label class="field field-wide" for="edit-description">
-          说明
-          <textarea id="edit-description" name="description" rows="3" maxlength="120"></textarea>
-        </label>
-        <p id="form-error" class="field-wide feedback feedback-error" role="alert"></p>
+        <p class="field-wide muted">输入 0 至小于 100 的百分数。</p>
+        <p id="commission-error" class="field-wide feedback feedback-error" role="alert"></p>
       </div>
-      <div class="dialog-actions">
-        <button id="cancel-edit" class="button button-secondary" type="button">取消</button>
-        <button class="button button-primary" type="submit">保存</button>
-      </div>
+      <footer class="dialog-actions">
+        <button class="button button-secondary" type="button" data-close>取消</button>
+        <button class="button button-primary" type="submit">保存佣金率</button>
+      </footer>
     </form>
   </dialog>
 
-  <dialog id="confirm-dialog" aria-labelledby="confirm-heading" aria-describedby="confirm-message confirm-warning">
-    <form method="dialog">
-      <div class="dialog-heading">
-        <h2 id="confirm-heading">删除记录</h2>
+  <dialog id="rate-dialog" class="wide-dialog" aria-labelledby="rate-title">
+    <form id="rate-form" class="dialog-form" novalidate>
+      <header class="dialog-heading"><h2 id="rate-title"></h2></header>
+      <div class="dialog-content">
+        <label class="field short-field">模板名称 <input id="rate-name" required maxlength="60" autofocus></label>
+        <section class="edit-section" aria-labelledby="rules-title">
+          <div class="section-toolbar">
+            <h3 id="rules-title">费率明细</h3>
+            <div class="actions">
+              <button id="import-rate" class="button button-secondary" type="button" aria-describedby="rate-import-hint">表格导入</button>
+              <button id="download-rate-template" class="button button-text" type="button">模板下载</button>
+              <button id="export-rate" class="button button-text" type="button">表格导出</button>
+              <input id="rate-file" type="file" accept=".xlsx" hidden>
+            </div>
+          </div>
+          <p id="rate-import-hint" class="muted">导入 .xlsx 会替换全部费率行，点击「保存模板」后生效。</p>
+          <p id="rate-import-status" class="feedback" role="status"></p>
+          <p id="rate-import-error" class="feedback feedback-error" role="alert"></p>
+          <p class="muted">计费重量须大于下限且小于或等于上限。零费用填写 0。</p>
+          <div class="table-scroll form-table" role="region" aria-labelledby="rules-title" tabindex="0">
+            <table class="rule-table" aria-labelledby="rules-title">
+              <thead><tr>
+                <th scope="col">销售国家</th><th scope="col">物流属性</th>
+                <th scope="col" class="numeric">下限（kg）</th><th scope="col" class="numeric">上限（kg）</th>
+                <th scope="col" class="numeric">item 费（€/件）</th><th scope="col" class="numeric">每 kg 费用（€/kg）</th>
+                <th scope="col" class="numeric">操作费（€/件）</th><th scope="col" class="action-cell">操作</th>
+              </tr></thead>
+              <tbody id="rule-rows"></tbody>
+            </table>
+          </div>
+          <button id="add-rule" class="button button-secondary rule-add" type="button">添加规则</button>
+          <p id="rate-error" class="feedback feedback-error" role="alert"></p>
+        </section>
       </div>
-      <div class="confirm-body">
-        <p id="confirm-message"></p>
-        <p id="confirm-warning" class="feedback feedback-warning">删除后，本次会话中无法恢复。</p>
+      <footer class="dialog-actions">
+        <button class="button button-secondary" type="button" data-close>取消</button>
+        <button id="save-rate" class="button button-primary" type="submit">保存模板</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="product-dialog" class="wide-dialog" aria-labelledby="product-title">
+    <form id="product-form" class="dialog-form" novalidate>
+      <header class="dialog-heading"><h2 id="product-title"></h2></header>
+      <div class="dialog-content">
+        <label id="product-name-field" class="field short-field">商品名称
+          <input id="product-name" required maxlength="60" autofocus>
+        </label>
+        <div id="adjust-fields" class="edit-section" hidden>
+          <p id="adjust-product-name" class="record-name"></p>
+          <label class="field">申请理由（选填）
+            <textarea id="adjust-reason" rows="2" maxlength="500"></textarea>
+          </label>
+          <fieldset class="choice-group">
+            <legend>商品上下架状态</legend>
+            <div class="choices">
+              <label><input type="radio" name="listing" value="listed"> 上架（在售）</label>
+              <label><input type="radio" name="listing" value="unlisted"> 下架</label>
+            </div>
+          </fieldset>
+        </div>
+        <section class="edit-section" aria-labelledby="sku-title">
+          <h3 id="sku-title">SKU 信息</h3>
+          <div class="table-scroll form-table" role="region" aria-labelledby="sku-title" tabindex="0">
+            <table class="sku-table" aria-labelledby="sku-title">
+              <thead><tr>
+                <th scope="col">SKU</th><th scope="col">规格值</th><th scope="col" class="numeric">售价（€）</th>
+                <th scope="col" class="numeric">库存</th><th scope="col" class="numeric">SKU 重量（kg）</th>
+              </tr></thead>
+              <tbody id="sku-rows"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="edit-section shipping-section" aria-labelledby="shipping-title">
+          <h3 id="shipping-title">运费设置</h3>
+          <fieldset id="shipping-mode" class="choice-group">
+            <legend>运费方式</legend>
+            <div class="choices">
+              <label><input type="radio" name="shippingMode" value="manual"> 单独指定</label>
+              <label><input type="radio" name="shippingMode" value="template"> 使用物流价卡模板</label>
+            </div>
+          </fieldset>
+          <div id="template-fields" class="edit-section" hidden>
+            <div class="shipping-fields">
+              <label class="field template-choice">物流模板 <select id="product-template"></select></label>
+              <label class="field">商品物流属性 <select id="product-attribute"></select></label>
+              <label class="field">商品计费重量（kg） <input id="product-weight" inputmode="decimal"></label>
+            </div>
+            <div class="choices">
+              <p id="product-commission" class="muted"></p>
+              <button id="manage-rates" class="button button-text" type="button" hidden>前往价卡管理</button>
+            </div>
+          </div>
+          <fieldset class="choice-group">
+            <legend>可售国家</legend>
+            <div id="product-countries" class="choices"></div>
+          </fieldset>
+          <div id="manual-fields" class="edit-section">
+            <div class="shipping-fields">
+              <label class="field">默认运费（€） <input id="default-fee" inputmode="decimal" aria-describedby="default-hint"></label>
+              <p id="default-hint" class="muted">未配置国家运费时使用此金额。</p>
+            </div>
+            <div class="section-toolbar">
+              <h3 id="overrides-title">国家运费</h3>
+              <button id="add-override" class="button button-secondary" type="button">新增国家运费</button>
+            </div>
+            <div class="table-scroll form-table" role="region" aria-labelledby="overrides-title" tabindex="0">
+              <table class="manual-table" aria-labelledby="overrides-title">
+                <thead><tr><th scope="col">国家 / 地区</th><th scope="col" class="numeric">运费（€）</th><th scope="col" class="action-cell">操作</th></tr></thead>
+                <tbody id="override-rows"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="shipping-results" class="edit-section" hidden>
+            <h3 id="quote-title">按国家计算运费</h3>
+            <p id="quote-prompt" class="feedback feedback-warning" role="status"></p>
+            <div class="table-scroll form-table" role="region" aria-labelledby="quote-title" tabindex="0">
+              <table class="quote-table" aria-labelledby="quote-title">
+                <thead><tr>
+                  <th scope="col">销售国家</th><th id="current-amount-heading" scope="col" class="numeric">当前运费（€）</th>
+                  <th scope="col" class="numeric">试算运费（€）</th><th id="range-heading" scope="col">匹配重量段（kg）</th>
+                </tr></thead>
+                <tbody id="quote-rows"></tbody>
+              </table>
+            </div>
+            <label id="apply-quote-field" class="choice-group">
+              <input id="apply-quote" type="checkbox"> 更新已保存的运费
+            </label>
+            <p id="quote-save-hint" class="muted" aria-live="polite"></p>
+          </div>
+        </section>
+        <p id="product-error" class="feedback feedback-error" role="alert" tabindex="-1"></p>
       </div>
-      <div class="dialog-actions">
-        <button class="button button-secondary" type="submit" value="cancel" autofocus>取消</button>
-        <button id="confirm-delete" class="button button-danger" type="button">确认删除</button>
+      <footer class="dialog-actions">
+        <button class="button button-secondary" type="button" data-close>取消</button>
+        <button id="save-product" class="button button-primary" type="submit">保存商品</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="override-dialog" aria-labelledby="override-title">
+    <form id="override-form" novalidate>
+      <header class="dialog-heading"><h2 id="override-title"></h2></header>
+      <div class="form-fields">
+        <label class="field">国家 / 地区 <select id="override-country" required autofocus></select></label>
+        <label class="field">运费（€） <input id="override-fee" inputmode="decimal" required></label>
+        <p id="override-error" class="field-wide feedback feedback-error" role="alert"></p>
       </div>
+      <footer class="dialog-actions">
+        <button class="button button-secondary" type="button" data-close>取消</button>
+        <button class="button button-primary" type="submit">确认修改</button>
+      </footer>
     </form>
   </dialog>
 </body>
