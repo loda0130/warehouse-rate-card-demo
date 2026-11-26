@@ -46,8 +46,70 @@
 - 在 390 × 844 视口验证三个表格操作按钮、费率表内部滚动和新增模板导入。macOS／Safari 待核验。
 - 将「添加规则」移到费率表左下方，缩为 32px 高的次按钮。在 Chrome、Edge 的 1440px 和 390px 视口验证最末行位置、Enter 新增、焦点进入新增行，以及移除全部行后焦点返回按钮。
 
+## V1.2.0 UI 重绘验收
+
+2026-11-26 在 Windows 使用 Chrome 157.0.8103.80 和 Edge 158.0.4370.45，从本地 HTTP 运行已提交业务基线 `d510509` 与新版工作区。母模板版本为 `1.2.0`，来源提交 `dfdafe34c81381234a765a569c815f034f222e99`。
+
+给定的 [GitHub Pages 根路径](https://loda0130.github.io/warehouse-rate-card-demo/) 返回 HTTP 200，正文是 Jekyll 渲染的仓库说明。下表的原版截图由 `d510509` 的交互 Demo 生成，前后均使用同一组虚构数据。
+
+### 前后对照
+
+| 视口及页面 | 业务正文宽度 | 实际运行截图 |
+| --- | --- | --- |
+| 1920×1080 · 物流价卡模板管理 | 1034px → 1706px | [重绘前](references/ui-template-v2/before-rates-1920.png) · [重绘后](references/ui-template-v2/after-rates-1920.png) |
+| 1440×900 · 调价与国家运费对比 | 1034px → 1234px | [重绘前](references/ui-template-v2/before-adjust-1440.png) · [重绘后](references/ui-template-v2/after-adjust-1440.png) |
+| 1280×800 · 费率编辑与 Excel 操作 | 1010px → 1074px | [重绘前](references/ui-template-v2/before-rules-1280.png) · [重绘后](references/ui-template-v2/after-rules-1280.png) |
+
+补充截图：[商品列表](references/ui-template-v2/after-products-1920.png) · [编辑商品](references/ui-template-v2/after-product-edit-1440.png) · [国家运费](references/ui-template-v2/after-country-1440.png) · [佣金率校验](references/ui-template-v2/after-commission-1280.png) · [组件库与筛选](references/ui-template-v2/after-components-1280.png) · [二次确认](references/ui-template-v2/after-confirm-1280.png)
+
+| 检查项 | 重绘前 | 重绘后 |
+| --- | --- | --- |
+| 导航与页面 | 深蓝渐变顶栏，居中工作区和独立店铺侧栏 | 52px 白色顶栏，全宽浅灰工作区，152px 左侧业务菜单，店铺选择位于正文页首 |
+| 列表密度 | 标题 36.4px，面板圆角 13px，表格 14px | 标题 20px，面板圆角 6px，表格 12px，表头内边距 11×10px、表体 12×10px |
+| 表单与操作 | 主按钮最小高 36px，输入框最小高 38px | 常规最小高 32px、圆角 4px，行内按钮使用文字操作 |
+| 弹窗结构 | 平铺表单区，运费和 SKU 段落垂直排列 | 带独立标题的面板、紧凑参数网格、固定底部操作及独立表格滚动 |
+
+### 母模板复用与业务回归
+
+- `docs/ui/tokens.css`、`docs/ui/components.css`、`docs/styles.css`、`docs/components.html` 与母模板逐字节一致。原 `docs/app.js` 已与新版母模板相同，继续提供筛选、分页、批量操作、确认和抽屉交互。
+- 业务页复用顶栏、面包屑、页首上下文、标题、面板、四列字段网格、按钮、状态标签、表格、空状态、反馈和有标题的原生弹窗。业务样式负责宽表、弹窗内容滚动及费率、SKU 和运费区的排布。
+- 两个浏览器在三个桌面尺寸均实测顶栏、正文宽度、标题与表格字号、内边距、输入及按钮最小高度、组件页筛选网格和数值对齐。检查费率编辑、佣金配置、商品新增和编辑、国家运费、调价及组件页二次确认的边界和底部操作。
+- 两个浏览器均通过 A1–A8 及 Excel 导入、模板下载、费率导出和 Excel 另存文件的重新导入。另检验 390×844 窄屏、键盘焦点、空状态、筛选、分页、批量取消及本地模拟 Pages 子路径。
+- 补测佣金率无效输入、取消和保存，以及调价时下架并修改 SKU 重量后的回显。组件库通过展开筛选、记录新增与编辑、批量确认删除、重置、抽屉与语义反馈。
+- 左侧菜单在 Chrome 和 Edge 的三个桌面视口均通过页面切换、选中高亮及键盘导航。390×844 视口下菜单在正文上方横排。切换到非海外仓店铺会隐藏价卡入口，切回海外仓后恢复。
+- UI 重绘阶段核对计价模型、Excel 读写、商品与模板脚本、组件交互脚本及业务 PRD 与 `d510509` 逐字节一致。冻结列验收适用于使用冻结列的页面，当前 Demo 的宽表采用容器内横向滚动。
+
+### 修改文件
+
+- 业务页面与布局：`docs/index.html`、`docs/warehouse.css`。
+- 公共样式与组件：`docs/styles.css`、`docs/ui/tokens.css`、`docs/ui/components.css`、`docs/components.html`。
+- 版本与规范：`TEMPLATE_VERSION`、`AGENTS.md`、`README.md`、`specs/DESIGN.md`、`specs/COMPONENTS.md`、`specs/CHECKLIST.md`、`specs/LESSONS.md`。
+- 验收交付：`specs/TASK.md`、`specs/CHANGELOG.md`、`specs/references/ui-template-v2/` 内的 12 张运行截图。
+
+## 价卡管理价格试算
+
+在 `ui-template-v2` 新增入口与原生弹窗。独立试算使用现有报价函数及店铺佣金率，按需返回未舍入的费用明细，最终运费仍按原规则舍入到分。
+
+- Windows Chrome 和 Edge 通过 A9。德国 €4.47、法国 €5.18、小计与代入公式均已核对。另验证国家未覆盖、物流属性缺失、0 kg、重量段边界、已隐藏模板、空模板店铺及佣金变更。
+- 两款浏览器均验证 390px 单列布局、Esc 及焦点恢复，并通过 A1–A8 和 Excel 导入导出回归。Node.js 额外验证高精度中间费用和原商品报价的返回字段。
+- 修改 `docs/index.html`、`docs/warehouse.css`、`docs/warehouse.js`、`docs/rate-card-model.js`、`specs/PRD.md`、`specs/DESIGN.md`、`specs/TASK.md`、`specs/CHANGELOG.md`。
+
+## 商品批量换绑与试算操作
+
+- Windows Chrome 和 Edge 通过 A10、A11。勾选换绑验证全选、选中计数、补填商品计费重量、取消和提交。商品乙换绑后保存德国 €3.18、法国 €4.24，SKU 重量仍为 0.30 kg。
+- .xlsx 验证逐行不同模板、列顺序互换、空白行、行号、重选文件、重复及缺失 ID、跨店商品、未知或隐藏模板、国家未覆盖和整批提交。已有相同绑定时保留已存运费。
+- 检查「计算运费」位于商品重量下方以及物流模板ID实列。通过 390px 预览、A1–A9 和原价卡 Excel 导入导出回归。
+- 在 Chrome 验证挂起商品编辑期间完成批量换绑，再返回草稿保存库存时，新的物流绑定和原草稿库存修改都能保留。
+- 修改 `docs/index.html`、`docs/warehouse.css`、`docs/warehouse.js`、`docs/rate-card-xlsx.js` 及 PRD、DESIGN、TASK 和 CHANGELOG。
+
+## 数字物流模板 ID
+
+- 在 `ui-template-v2` 将演示模板编号转换为 `100001` 至 `100009` 的正整数，同步更新演示商品绑定。新增模板从所有店铺的最大编号继续递增。
+- Windows Chrome 和 Edge 通过 A12。在两店交替创建获得 `100010`、`100011`、`100012`。改名和隐藏保留编号，Excel 数值及纯数字文本均可导入。小数、旧字母编号和其他店铺的模板 ID 均被拦截。
+- A1–A11 和价卡 Excel 导入导出回归通过。修改 `docs/index.html`、`docs/rate-card-model.js`、`docs/warehouse.js`、`docs/rate-card-xlsx.js` 及 PRD、DESIGN、TASK 和 CHANGELOG。
+
 ## 交接
 
-业务仓库 `loda0130/warehouse-rate-card-demo`，分支 `main`，基线提交 `03f72e5`。实现及验收记录留在工作区，提交待确认。待核验项为 macOS／Safari、移动真机及实际 GitHub Pages 的 `main` / `/docs` 配置和部署后访问。
+业务仓库 `loda0130/warehouse-rate-card-demo`，实验分支 `ui-template-v2`，基线提交 `d510509`。重绘、截图和验收记录留在工作区，等待用户验收。待核验项为 macOS／Safari、移动真机，以及 GitHub Pages 发布目录配置和部署后的交互入口。
 
 PRD 中两项待产品确认仍保留。本轮按商品级独立计费重量计算每个国家的运费。改费率或佣金后，已存运费在下次主动保存运费时更新，同一模板可勾选「更新已保存的运费」应用新试算。

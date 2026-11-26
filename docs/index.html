@@ -21,37 +21,47 @@
     </div>
   </header>
 
-  <div class="container workspace warehouse">
+  <div class="container workspace workspace-with-sidebar warehouse">
     <aside class="panel sidebar">
-      <label class="field shop-field">当前店铺 <select id="shop"></select></label>
-      <nav aria-label="左侧菜单">
+      <nav aria-label="工作台导航">
         <a id="products-nav" href="#products">商品管理</a>
         <a id="rates-nav" href="#rate-cards">物流价卡模板</a>
       </nav>
     </aside>
 
     <main id="workspace" tabindex="-1">
-      <nav class="breadcrumb" aria-label="面包屑">
-        <ol>
-          <li><span id="shop-name"></span></li>
-          <li id="location" aria-current="page"></li>
-        </ol>
-      </nav>
+      <div class="page-context">
+        <nav class="breadcrumb" aria-label="面包屑">
+          <ol>
+            <li><span id="shop-name"></span></li>
+            <li id="location" aria-current="page"></li>
+          </ol>
+        </nav>
+        <label class="field shop-field">当前店铺 <select id="shop"></select></label>
+      </div>
 
       <section id="products" aria-labelledby="products-title">
-        <h1 id="products-title" tabindex="-1">商品管理</h1>
+        <div class="page-heading">
+          <h1 id="products-title" tabindex="-1">商品管理</h1>
+          <button id="add-product" class="button button-primary" type="button">新增商品</button>
+        </div>
         <div class="panel">
           <div class="panel-header">
             <div class="section-title">
               <h2 id="products-heading">商品列表</h2>
               <span id="product-count" class="count"></span>
             </div>
-            <button id="add-product" class="button button-primary" type="button">新增商品</button>
+            <div id="product-bulk-actions" class="actions">
+              <span id="product-selection-count" class="count" role="status"></span>
+              <button id="bulk-change-template" class="button button-secondary" type="button" aria-describedby="product-selection-count" disabled>批量修改物流模板</button>
+              <button id="import-product-bindings" class="button button-secondary" type="button">表格导入换绑</button>
+            </div>
           </div>
           <div class="table-scroll" role="region" aria-label="商品列表" tabindex="0">
             <table aria-labelledby="products-heading">
               <thead><tr>
-                <th scope="col">商品</th><th scope="col">状态</th><th scope="col">运费方式</th>
+                <th id="product-select-column" scope="col" class="selection-cell"><input id="select-all-products" type="checkbox" aria-label="全选当前店铺商品"></th>
+                <th scope="col" class="name-column">商品</th><th scope="col" class="status-column">状态</th><th scope="col">运费方式</th>
                 <th scope="col" class="action-cell">操作</th>
               </tr></thead>
               <tbody id="product-rows"></tbody>
@@ -61,10 +71,12 @@
       </section>
 
       <section id="rate-cards" aria-labelledby="rates-title" hidden>
-        <h1 id="rates-title" tabindex="-1">物流价卡模板管理</h1>
-        <div class="panel panel-header commission-panel">
-          <div class="section-title"><strong id="shop-commission"></strong><span class="muted">适用于该店全部模板</span></div>
-          <button id="edit-commission" type="button" class="button button-text">修改佣金率</button>
+        <div class="page-heading"><h1 id="rates-title" tabindex="-1">物流价卡模板管理</h1></div>
+        <div class="panel commission-panel">
+          <div class="panel-header">
+            <div class="section-title"><strong id="shop-commission"></strong><span class="muted">适用于该店全部模板</span></div>
+            <button id="edit-commission" type="button" class="button button-text">修改佣金率</button>
+          </div>
         </div>
         <div class="panel">
           <div class="panel-header">
@@ -74,13 +86,15 @@
             </div>
             <div class="actions">
               <button id="resume-product" class="button button-secondary" type="button" hidden>返回商品草稿</button>
+              <button id="open-trial" class="button button-secondary" type="button">价格试算</button>
               <button id="add-rate" class="button button-primary" type="button">新增模板</button>
             </div>
           </div>
           <div class="table-scroll" role="region" aria-label="价卡模板列表" tabindex="0">
             <table aria-labelledby="rates-heading">
               <thead><tr>
-                <th scope="col">模板名称</th><th scope="col">销售国家</th><th scope="col">状态</th>
+                <th scope="col" class="name-column">模板名称</th><th scope="col" class="template-id-column">物流模板ID</th>
+                <th scope="col">销售国家</th><th scope="col" class="status-column">状态</th>
                 <th scope="col" class="action-cell">操作</th>
               </tr></thead>
               <tbody id="rate-rows"></tbody>
@@ -93,6 +107,103 @@
     </main>
   </div>
 
+  <dialog id="bulk-binding-dialog" class="wide-dialog" aria-labelledby="bulk-binding-title">
+    <form id="bulk-binding-form" class="dialog-form" novalidate>
+      <header class="dialog-heading"><h2 id="bulk-binding-title"></h2></header>
+      <div class="dialog-content">
+        <div id="bulk-selection-field" class="edit-section" hidden>
+          <label class="field short-field">目标物流模板
+            <select id="bulk-target-template" required></select>
+          </label>
+          <p id="bulk-template-hint" class="muted" hidden>当前店铺暂无可选模板。</p>
+        </div>
+        <div id="bulk-file-field" class="edit-section" hidden>
+          <div class="actions">
+            <button id="choose-binding-file" class="button button-secondary" type="button" aria-describedby="bulk-file-hint">选择 .xlsx 文件</button>
+            <input id="binding-file" type="file" accept=".xlsx" hidden>
+            <p id="bulk-file-status" class="muted" role="status"></p>
+          </div>
+          <p id="bulk-file-hint" class="muted">首行填写「商品ID」和「物流模板ID」。物流模板ID填列表中显示的数字，例如 100001。</p>
+          <p id="bulk-import-error" class="example-result feedback feedback-error" role="alert"></p>
+        </div>
+        <section class="panel" aria-labelledby="bulk-preview-title">
+          <div class="panel-header">
+            <h3 id="bulk-preview-title">换绑预览</h3>
+            <p id="bulk-binding-summary" class="muted" role="status"></p>
+          </div>
+          <div class="table-scroll" role="region" aria-labelledby="bulk-preview-title" tabindex="0">
+            <table class="binding-table" aria-labelledby="bulk-preview-title">
+              <thead><tr>
+                <th scope="col">商品</th><th scope="col">目标物流模板</th><th scope="col">物流属性</th>
+                <th scope="col" class="numeric">计费重量（kg）</th><th scope="col">校验与运费</th>
+              </tr></thead>
+              <tbody id="bulk-binding-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      <footer class="dialog-actions">
+        <button class="button button-secondary" type="button" data-close>取消</button>
+        <button id="save-bulk-bindings" class="button button-primary" type="submit" disabled>确认换绑</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="trial-dialog" class="wide-dialog" aria-labelledby="trial-title">
+    <form id="trial-form" class="dialog-form" novalidate>
+      <header class="dialog-heading"><h2 id="trial-title">价格试算</h2></header>
+      <div class="dialog-content">
+        <div class="trial-layout">
+          <section class="panel" aria-labelledby="trial-conditions-title">
+            <div class="panel-header"><h3 id="trial-conditions-title">试算条件</h3></div>
+            <div class="form-fields">
+              <label class="field field-wide">价卡模板
+                <select id="trial-template" required autofocus></select>
+              </label>
+              <label class="field">销售国家
+                <select id="trial-country" required></select>
+              </label>
+              <label class="field">物流属性
+                <select id="trial-attribute" required></select>
+              </label>
+              <label class="field field-wide">商品重量（kg）
+                <input id="trial-weight" inputmode="decimal" required>
+              </label>
+              <button id="calculate-trial" class="button button-primary field-wide trial-submit" type="submit">计算运费</button>
+              <p id="trial-error" class="field-wide example-result feedback feedback-error" role="alert"></p>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="trial-result-title">
+            <div class="panel-header">
+              <h3 id="trial-result-title">运费与费用明细</h3>
+              <output id="trial-amount" class="trial-amount numeric" aria-label="试算运费" hidden></output>
+            </div>
+            <div class="trial-detail">
+              <p id="trial-prompt" class="muted"></p>
+              <dl id="trial-breakdown" class="trial-breakdown" hidden>
+                <dt>命中重量段</dt><dd id="trial-range"></dd>
+                <dt>item 费</dt><dd id="trial-item"></dd>
+                <dt>每 kg 费用</dt><dd id="trial-per-kg"></dd>
+                <dt>按重量计费</dt><dd id="trial-weight-fee"></dd>
+                <dt>操作费</dt><dd id="trial-operation"></dd>
+                <dt>加佣前小计</dt><dd id="trial-subtotal"></dd>
+                <dt>店铺佣金率</dt><dd id="trial-commission"></dd>
+              </dl>
+              <div class="trial-formula">
+                <h3>计算公式</h3>
+                <p>运费 =（item 费 + 商品重量 × 每 kg 费用 + 操作费）÷（1 − 店铺佣金率）</p>
+                <p id="trial-calculation" hidden></p>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <footer class="dialog-actions">
+        <button class="button button-secondary" type="button" data-close>关闭</button>
+      </footer>
+    </form>
+  </dialog>
+
   <dialog id="commission-dialog" aria-labelledby="commission-title">
     <form id="commission-form" novalidate>
       <header class="dialog-heading"><h2 id="commission-title">修改店铺佣金率</h2></header>
@@ -101,7 +212,7 @@
           <input id="commission-input" inputmode="decimal" required autofocus>
         </label>
         <p class="field-wide muted">输入 0 至小于 100 的百分数。</p>
-        <p id="commission-error" class="field-wide feedback feedback-error" role="alert"></p>
+        <p id="commission-error" class="field-wide example-result feedback feedback-error" role="alert"></p>
       </div>
       <footer class="dialog-actions">
         <button class="button button-secondary" type="button" data-close>取消</button>
@@ -115,8 +226,8 @@
       <header class="dialog-heading"><h2 id="rate-title"></h2></header>
       <div class="dialog-content">
         <label class="field short-field">模板名称 <input id="rate-name" required maxlength="60" autofocus></label>
-        <section class="edit-section" aria-labelledby="rules-title">
-          <div class="section-toolbar">
+        <section class="panel" aria-labelledby="rules-title">
+          <div class="panel-header">
             <h3 id="rules-title">费率明细</h3>
             <div class="actions">
               <button id="import-rate" class="button button-secondary" type="button" aria-describedby="rate-import-hint">表格导入</button>
@@ -125,10 +236,12 @@
               <input id="rate-file" type="file" accept=".xlsx" hidden>
             </div>
           </div>
-          <p id="rate-import-hint" class="muted">导入 .xlsx 会替换全部费率行，点击「保存模板」后生效。</p>
-          <p id="rate-import-status" class="feedback" role="status"></p>
-          <p id="rate-import-error" class="feedback feedback-error" role="alert"></p>
-          <p class="muted">计费重量须大于下限且小于或等于上限。零费用填写 0。</p>
+          <div class="rule-notes">
+            <p id="rate-import-hint" class="muted">导入 .xlsx 会替换全部费率行，点击「保存模板」后生效。</p>
+            <p class="muted">计费重量须大于下限且小于或等于上限。零费用填写 0。</p>
+            <p id="rate-import-status" class="example-result feedback" role="status"></p>
+            <p id="rate-import-error" class="example-result feedback feedback-error" role="alert"></p>
+          </div>
           <div class="table-scroll form-table" role="region" aria-labelledby="rules-title" tabindex="0">
             <table class="rule-table" aria-labelledby="rules-title">
               <thead><tr>
@@ -140,8 +253,10 @@
               <tbody id="rule-rows"></tbody>
             </table>
           </div>
-          <button id="add-rule" class="button button-secondary rule-add" type="button">添加规则</button>
-          <p id="rate-error" class="feedback feedback-error" role="alert"></p>
+          <div class="panel-footer table-footer">
+            <button id="add-rule" class="button button-secondary" type="button">添加规则</button>
+            <p id="rate-error" class="example-result feedback feedback-error" role="alert"></p>
+          </div>
         </section>
       </div>
       <footer class="dialog-actions">
@@ -158,8 +273,8 @@
         <label id="product-name-field" class="field short-field">商品名称
           <input id="product-name" required maxlength="60" autofocus>
         </label>
-        <div id="adjust-fields" class="edit-section" hidden>
-          <p id="adjust-product-name" class="record-name"></p>
+        <div id="adjust-fields" class="form-fields adjust-fields" hidden>
+          <p id="adjust-product-name" class="record-name field-wide"></p>
           <label class="field">申请理由（选填）
             <textarea id="adjust-reason" rows="2" maxlength="500"></textarea>
           </label>
@@ -171,8 +286,8 @@
             </div>
           </fieldset>
         </div>
-        <section class="edit-section" aria-labelledby="sku-title">
-          <h3 id="sku-title">SKU 信息</h3>
+        <section class="panel" aria-labelledby="sku-title">
+          <div class="panel-header"><h3 id="sku-title">SKU 信息</h3></div>
           <div class="table-scroll form-table" role="region" aria-labelledby="sku-title" tabindex="0">
             <table class="sku-table" aria-labelledby="sku-title">
               <thead><tr>
@@ -183,65 +298,71 @@
             </table>
           </div>
         </section>
-        <section class="edit-section shipping-section" aria-labelledby="shipping-title">
-          <h3 id="shipping-title">运费设置</h3>
-          <fieldset id="shipping-mode" class="choice-group">
-            <legend>运费方式</legend>
-            <div class="choices">
-              <label><input type="radio" name="shippingMode" value="manual"> 单独指定</label>
-              <label><input type="radio" name="shippingMode" value="template"> 使用物流价卡模板</label>
-            </div>
-          </fieldset>
-          <div id="template-fields" class="edit-section" hidden>
-            <div class="shipping-fields">
-              <label class="field template-choice">物流模板 <select id="product-template"></select></label>
-              <label class="field">商品物流属性 <select id="product-attribute"></select></label>
-              <label class="field">商品计费重量（kg） <input id="product-weight" inputmode="decimal"></label>
-            </div>
-            <div class="choices">
-              <p id="product-commission" class="muted"></p>
-              <button id="manage-rates" class="button button-text" type="button" hidden>前往价卡管理</button>
-            </div>
+        <section class="panel shipping-section" aria-labelledby="shipping-title">
+          <div class="panel-header">
+            <h3 id="shipping-title">运费设置</h3>
+            <fieldset id="shipping-mode" class="choice-group inline-choices">
+              <legend>运费方式</legend>
+              <div class="choices">
+                <label><input type="radio" name="shippingMode" value="manual"> 单独指定</label>
+                <label><input type="radio" name="shippingMode" value="template"> 使用物流价卡模板</label>
+              </div>
+            </fieldset>
           </div>
-          <fieldset class="choice-group">
-            <legend>可售国家</legend>
-            <div id="product-countries" class="choices"></div>
-          </fieldset>
-          <div id="manual-fields" class="edit-section">
-            <div class="shipping-fields">
-              <label class="field">默认运费（€） <input id="default-fee" inputmode="decimal" aria-describedby="default-hint"></label>
-              <p id="default-hint" class="muted">未配置国家运费时使用此金额。</p>
+          <div class="shipping-body">
+            <div id="template-fields" hidden>
+              <div class="filter-grid shipping-fields">
+                <label class="field">物流模板 <select id="product-template"></select></label>
+                <label class="field">商品物流属性 <select id="product-attribute"></select></label>
+                <label class="field">商品计费重量（kg） <input id="product-weight" inputmode="decimal"></label>
+                <div class="choices quote-commission">
+                  <p id="product-commission"></p>
+                  <button id="manage-rates" class="button button-text" type="button" hidden>前往价卡管理</button>
+                </div>
+              </div>
             </div>
-            <div class="section-toolbar">
-              <h3 id="overrides-title">国家运费</h3>
-              <button id="add-override" class="button button-secondary" type="button">新增国家运费</button>
+            <fieldset class="choice-group inline-choices">
+              <legend>可售国家</legend>
+              <div id="product-countries" class="choices"></div>
+            </fieldset>
+            <div id="manual-fields" class="edit-section">
+              <div class="manual-default">
+                <label class="field">默认运费（€） <input id="default-fee" inputmode="decimal" aria-describedby="default-hint"></label>
+                <p id="default-hint" class="muted">未配置国家运费时使用此金额。</p>
+              </div>
+              <div class="section-toolbar">
+                <h3 id="overrides-title">国家运费</h3>
+                <button id="add-override" class="button button-secondary" type="button">新增国家运费</button>
+              </div>
+              <div class="table-scroll form-table" role="region" aria-labelledby="overrides-title" tabindex="0">
+                <table class="manual-table" aria-labelledby="overrides-title">
+                  <thead><tr><th scope="col">国家 / 地区</th><th scope="col" class="numeric">运费（€）</th><th scope="col" class="action-cell">操作</th></tr></thead>
+                  <tbody id="override-rows"></tbody>
+                </table>
+              </div>
             </div>
-            <div class="table-scroll form-table" role="region" aria-labelledby="overrides-title" tabindex="0">
-              <table class="manual-table" aria-labelledby="overrides-title">
-                <thead><tr><th scope="col">国家 / 地区</th><th scope="col" class="numeric">运费（€）</th><th scope="col" class="action-cell">操作</th></tr></thead>
-                <tbody id="override-rows"></tbody>
-              </table>
+            <div id="shipping-results" class="edit-section" hidden>
+              <h3 id="quote-title">按国家计算运费</h3>
+              <p id="quote-prompt" class="example-result feedback feedback-warning" role="status"></p>
+              <div class="table-scroll form-table" role="region" aria-labelledby="quote-title" tabindex="0">
+                <table class="quote-table" aria-labelledby="quote-title">
+                  <thead><tr>
+                    <th scope="col">销售国家</th><th id="current-amount-heading" scope="col" class="numeric">当前运费（€）</th>
+                    <th scope="col" class="numeric">试算运费（€）</th><th id="range-heading" scope="col">匹配重量段（kg）</th>
+                  </tr></thead>
+                  <tbody id="quote-rows"></tbody>
+                </table>
+              </div>
+              <div class="actions quote-actions">
+                <label id="apply-quote-field" class="choice-group">
+                  <input id="apply-quote" type="checkbox"> 更新已保存的运费
+                </label>
+                <p id="quote-save-hint" class="muted" aria-live="polite"></p>
+              </div>
             </div>
-          </div>
-          <div id="shipping-results" class="edit-section" hidden>
-            <h3 id="quote-title">按国家计算运费</h3>
-            <p id="quote-prompt" class="feedback feedback-warning" role="status"></p>
-            <div class="table-scroll form-table" role="region" aria-labelledby="quote-title" tabindex="0">
-              <table class="quote-table" aria-labelledby="quote-title">
-                <thead><tr>
-                  <th scope="col">销售国家</th><th id="current-amount-heading" scope="col" class="numeric">当前运费（€）</th>
-                  <th scope="col" class="numeric">试算运费（€）</th><th id="range-heading" scope="col">匹配重量段（kg）</th>
-                </tr></thead>
-                <tbody id="quote-rows"></tbody>
-              </table>
-            </div>
-            <label id="apply-quote-field" class="choice-group">
-              <input id="apply-quote" type="checkbox"> 更新已保存的运费
-            </label>
-            <p id="quote-save-hint" class="muted" aria-live="polite"></p>
           </div>
         </section>
-        <p id="product-error" class="feedback feedback-error" role="alert" tabindex="-1"></p>
+        <p id="product-error" class="example-result feedback feedback-error" role="alert" tabindex="-1"></p>
       </div>
       <footer class="dialog-actions">
         <button class="button button-secondary" type="button" data-close>取消</button>
@@ -256,7 +377,7 @@
       <div class="form-fields">
         <label class="field">国家 / 地区 <select id="override-country" required autofocus></select></label>
         <label class="field">运费（€） <input id="override-fee" inputmode="decimal" required></label>
-        <p id="override-error" class="field-wide feedback feedback-error" role="alert"></p>
+        <p id="override-error" class="field-wide example-result feedback feedback-error" role="alert"></p>
       </div>
       <footer class="dialog-actions">
         <button class="button button-secondary" type="button" data-close>取消</button>

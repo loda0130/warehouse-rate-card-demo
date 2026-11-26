@@ -1,24 +1,30 @@
 "use strict";
 
 (() => {
-  const { countries, attributes, shops, templateLimit, decimal, money, validCommission, validateRules, quote } = rateCard;
+  const {
+    countries, attributes, shops, templateLimit, parseTemplateId, allocateTemplateId,
+    decimal, money, validCommission, validateRules, quote
+  } = rateCard;
   const byId = (id) => document.getElementById(id);
   const value = (id) => byId(id).value;
   const countryOptions = Object.entries(countries);
   const attributeOptions = attributes.map((attribute) => [attribute, attribute]);
   const productDialog = byId("product-dialog");
   const rateDialog = byId("rate-dialog");
+  const trialDialog = byId("trial-dialog");
+  const bulkDialog = byId("bulk-binding-dialog");
   const overrideDialog = byId("override-dialog");
   const commissionDialog = byId("commission-dialog");
   const productForm = byId("product-form");
   const shopPicker = byId("shop");
+  const selectedProductIds = new Set();
   let shop = shops[0];
-  let nextTemplateId = 1;
   let nextProductId = 4;
   let editingTemplate;
   let rateEditorVersion = 0;
   let productSession;
   let editingOverride;
+  let bulkSession;
 
   function element(tag, content = "", className = "") {
     const node = document.createElement(tag);
@@ -92,7 +98,9 @@
     const body = byId("product-rows");
     body.replaceChildren();
     byId("product-count").textContent = shop.products.length + " 件商品";
-    if (!shop.products.length) emptyRow(body, 4, "暂无商品，可新增商品开始演示。");
+    byId("product-bulk-actions").hidden = !shop.overseas;
+    byId("product-select-column").hidden = !shop.overseas;
+    if (!shop.products.length) emptyRow(body, shop.overseas ? 5 : 4, "暂无商品，可新增商品开始演示。");
     for (const product of shop.products) {
       const name = element("div");
       name.append(element("span", product.name, "record-name"), element("span", product.id, "record-id"));
@@ -103,8 +111,30 @@
       const adjust = button("单独调价", "button-text", () => openProduct("adjust", product));
       const tr = row(body, [name, badge(product.listed ? "上架" : "下架", product.listed), mode, actions(edit, adjust)]);
       tr.dataset.product = product.id;
-      tr.cells[3].className = "action-cell";
+      tr.lastElementChild.className = "action-cell";
+      if (shop.overseas) {
+        const checkbox = element("input");
+        checkbox.type = "checkbox";
+        checkbox.dataset.selectProduct = product.id;
+        checkbox.setAttribute("aria-label", `选择 ${product.name}（${product.id}）`);
+        const cell = tr.insertCell(0);
+        cell.className = "selection-cell";
+        cell.append(checkbox);
+      }
     }
+    updateProductSelection();
+  }
+
+  function updateProductSelection() {
+    const checkboxes = [...byId("product-rows").querySelectorAll("[data-select-product]")];
+    for (const checkbox of checkboxes) checkbox.checked = selectedProductIds.has(checkbox.dataset.selectProduct);
+    const selected = checkboxes.filter(({ checked }) => checked).length;
+    const selectAll = byId("select-all-products");
+    selectAll.disabled = !checkboxes.length;
+    selectAll.checked = selected > 0 && selected === checkboxes.length;
+    selectAll.indeterminate = selected > 0 && !selectAll.checked;
+    byId("product-selection-count").textContent = `已选 ${selected} 件`;
+    byId("bulk-change-template").disabled = !selected;
   }
 
   function templateLabel(template) {
@@ -118,7 +148,7 @@
     byId("resume-product").hidden = !(productSession?.suspended && productSession.shop === shop);
     const body = byId("rate-rows");
     body.replaceChildren();
-    if (!shop.templates.length) emptyRow(body, 4, "暂无模板，可新增物流价卡模板。");
+    if (!shop.templates.length) emptyRow(body, 5, "暂无模板，可新增物流价卡模板。");
     for (const template of shop.templates) {
       const covered = [...new Set(template.rules.map((rule) => countries[rule.country]))].join("、");
       const edit = button("编辑", "button-edit", () => openRate(template));
@@ -129,16 +159,247 @@
         announce(template.hidden ? `已隐藏「${template.name}」。` : `「${template.name}」已恢复可选。`);
       });
       const tr = row(body, [
-        element("span", template.name, "record-name"), covered,
+        element("span", template.name, "record-name"), element("span", template.id, "template-code"), covered,
         badge(template.hidden ? "已隐藏" : "可选", !template.hidden), actions(edit, visibility)
       ]);
       tr.dataset.template = template.id;
-      tr.cells[3].className = "action-cell";
+      tr.lastElementChild.className = "action-cell";
     }
   }
 
   function focusRate(template, index = 0) {
     byId("rate-rows").querySelector(`[data-template="${template.id}"]`).querySelectorAll("button")[index].focus();
+  }
+
+  function openBulkBinding(fromFile) {
+    const templates = shop.templates.filter(({ hidden }) => !hidden);
+    bulkSession = {
+      shop, fromFile, loading: false,
+      entries: fromFile ? [] : shop.products.filter(({ id }) => selectedProductIds.has(id)).map(({ id }) => ({ productId: id }))
+    };
+    byId("bulk-binding-title").textContent = fromFile ? "表格导入换绑" : "批量修改物流模板";
+    byId("bulk-selection-field").hidden = fromFile;
+    byId("bulk-file-field").hidden = !fromFile;
+    byId("bulk-template-hint").hidden = templates.length > 0;
+    byId("bulk-file-status").textContent = "";
+    byId("bulk-import-error").textContent = "";
+    byId("binding-file").value = "";
+    byId("choose-binding-file").disabled = false;
+    options(byId("bulk-target-template"), templates.map(({ id, name }) => [id, `${name}（${id}）`]), "", "请选择模板");
+    byId("bulk-target-template").disabled = !templates.length;
+    renderBulkPreview();
+    bulkDialog.showModal();
+    byId(fromFile ? "choose-binding-file" : "bulk-target-template").focus();
+  }
+
+  function planBulkBindings() {
+    const { shop: currentShop, entries, fromFile } = bulkSession;
+    const products = new Map(currentShop.products.map((product) => [product.id, product]));
+    const templates = new Map(currentShop.templates.map((template) => [template.id, template]));
+    const commonTemplate = parseTemplateId(value("bulk-target-template"));
+    return entries.map((entry) => {
+      const templateId = fromFile ? entry.templateId : commonTemplate;
+      const product = products.get(entry.productId);
+      const template = templates.get(templateId);
+      const previous = product?.shipping;
+      const savedWeight = (decimal(previous?.weight)?.units ?? 0n) > 0n ? previous.weight : "";
+      const attribute = previous?.attribute ?? "普货";
+      const weight = savedWeight || entry.weight?.trim() || "";
+      const plan = { entry, product, template, templateId, savedWeight, attribute, weight };
+      if (!product) return { ...plan, error: "当前店铺找不到该商品ID。" };
+      if (!templateId) return { ...plan, error: "请选择目标物流模板。" };
+      if (!template) return { ...plan, error: "当前店铺找不到该物流模板ID。" };
+      if (template.hidden) return { ...plan, error: "目标模板已隐藏。" };
+      if (previous.mode === "template" && previous.templateId === templateId) return { ...plan, unchanged: true };
+
+      const shipping = { mode: "template", templateId, attribute, weight, countries: previous.countries };
+      const result = quote(template, shipping, currentShop.commission);
+      if (result.prompt) return { ...plan, error: result.prompt };
+      const missing = result.rows.filter(({ error }) => error);
+      if (missing.length) {
+        return {
+          ...plan, error: missing.map(({ country, error }) =>
+            error.startsWith(countries[country]) ? error : `${countries[country]} ${error}`
+          ).join("。")
+        };
+      }
+      return {
+        ...plan,
+        preview: result.rows.map(({ country, amount }) => `${countries[country]} €${amount}`).join("、"),
+        updatedProduct: { ...product, shipping, amounts: Object.fromEntries(result.rows.map(({ country, amount }) => [country, amount])) }
+      };
+    });
+  }
+
+  function renderBulkPreview() {
+    const body = byId("bulk-binding-rows");
+    body.replaceChildren();
+    const plans = planBulkBindings();
+    if (!plans.length) emptyRow(body, 5, "选择表格后会显示换绑预览。");
+    for (const { entry, product, template, templateId, savedWeight, attribute, weight, unchanged } of plans) {
+      const productCell = element("div");
+      productCell.append(element("span", product?.name ?? entry.productId, "record-name"));
+      const origin = [product?.id, entry.sourceRow ? `表格第 ${entry.sourceRow} 行` : ""].filter(Boolean).join(" · ");
+      if (origin) productCell.append(element("span", origin, "record-id"));
+      const templateCell = element("div", template ? templateLabel(template) : templateId || "—");
+      if (template) templateCell.append(element("span", template.id, "record-id template-code"));
+      let weightCell = savedWeight || "—";
+      if (product && !savedWeight && !unchanged) {
+        const input = decimalInput(weight);
+        input.placeholder = "补填重量";
+        input.addEventListener("input", () => {
+          entry.weight = input.value;
+          updateBulkPreview();
+        });
+        weightCell = tableControl(input, `${entry.productId} 计费重量（kg）`);
+      }
+      const tr = row(body, [productCell, templateCell, product ? attribute : "—", weightCell, ""]);
+      tr.cells[3].className = "numeric";
+    }
+    updateBulkPreview(plans);
+  }
+
+  function updateBulkPreview(plans = planBulkBindings()) {
+    const rows = byId("bulk-binding-rows").rows;
+    let rejected = 0;
+    let unchanged = 0;
+    for (const [index, plan] of plans.entries()) {
+      if (plan.error) rejected++;
+      if (plan.unchanged) unchanged++;
+      const text = plan.error ?? (plan.unchanged ? "已绑定目标模板，保留已存运费。" : plan.preview);
+      const style = plan.error ? "feedback feedback-error" : plan.unchanged ? "muted" : "feedback";
+      rows[index].cells[4].replaceChildren(element("span", text, style));
+    }
+    const ready = plans.length - rejected - unchanged;
+    byId("bulk-binding-summary").textContent = plans.length
+      ? `共 ${plans.length} 件，可换绑 ${ready} 件，已绑定 ${unchanged} 件，待处理 ${rejected} 件` : "";
+    byId("save-bulk-bindings").disabled = bulkSession.loading || !plans.length || rejected > 0;
+  }
+
+  async function importProductBindings(event) {
+    const input = event.currentTarget;
+    const [file] = input.files;
+    input.value = "";
+    if (!file || bulkSession.loading) return;
+    const session = bulkSession;
+    const isCurrent = () => bulkDialog.open && bulkSession === session;
+    session.loading = true;
+    session.entries = [];
+    byId("choose-binding-file").disabled = true;
+    byId("bulk-file-status").textContent = "正在读取表格…";
+    byId("bulk-import-error").textContent = "";
+    renderBulkPreview();
+    try {
+      const entries = await rateCardXlsx.readBindings(file);
+      if (!isCurrent()) return;
+      session.entries = entries;
+      byId("bulk-file-status").textContent = file.name;
+    } catch (error) {
+      if (!isCurrent()) return;
+      byId("bulk-file-status").textContent = "";
+      byId("bulk-import-error").textContent = error.message;
+    } finally {
+      if (isCurrent()) {
+        session.loading = false;
+        byId("choose-binding-file").disabled = false;
+        renderBulkPreview();
+        byId("choose-binding-file").focus();
+      }
+    }
+  }
+
+  function saveBulkBindings(event) {
+    event.preventDefault();
+    if (bulkSession.loading || shop !== bulkSession.shop) return;
+    const plans = planBulkBindings();
+    updateBulkPreview(plans);
+    if (byId("save-bulk-bindings").disabled) return;
+    const updates = new Map(plans.filter(({ updatedProduct }) => updatedProduct).map(({ updatedProduct }) => [updatedProduct.id, updatedProduct]));
+    shop.products = shop.products.map((product) => updates.get(product.id) ?? product);
+    refreshSuspendedBinding(updates);
+    selectedProductIds.clear();
+    bulkDialog.close();
+    renderProducts();
+    byId(bulkSession.fromFile ? "import-product-bindings" : "add-product").focus();
+    const unchanged = plans.length - updates.size;
+    announce(`已换绑 ${updates.size} 件商品。${unchanged ? `另有 ${unchanged} 件已绑定目标模板。` : ""}`);
+  }
+
+  function refreshSuspendedBinding(updates) {
+    if (!productSession?.suspended || productSession.shop !== shop) return;
+    const updated = updates.get(productSession.original?.id);
+    if (!updated) return;
+    const shippingEdited = shippingChanged(readShipping()) || byId("apply-quote").checked;
+    productSession.original = updated;
+    if (shippingEdited) return;
+
+    const { mode, templateId, attribute, weight } = updated.shipping;
+    productForm.elements.shippingMode.value = mode;
+    renderTemplateOptions(templateId);
+    byId("product-attribute").value = attribute;
+    byId("product-weight").value = weight;
+  }
+
+  const trialResultIds = ["trial-amount", "trial-breakdown", "trial-calculation"];
+
+  function resetTrialResult() {
+    byId("trial-error").textContent = "";
+    byId("trial-prompt").textContent = shop.templates.length
+      ? "选择试算条件后，点击「计算运费」。"
+      : "当前店铺暂无价卡模板。新增模板后可进行试算。";
+    byId("trial-prompt").hidden = false;
+    for (const id of trialResultIds) byId(id).hidden = true;
+  }
+
+  function openTrial() {
+    const templates = shop.templates.map((template) => [template.id, templateLabel(template)]);
+    options(byId("trial-template"), templates, "", templates.length ? "请选择模板" : "暂无模板");
+    options(byId("trial-country"), countryOptions, "", "请选择国家");
+    options(byId("trial-attribute"), attributeOptions, "", "请选择物流属性");
+    byId("trial-weight").value = "";
+    byId("calculate-trial").disabled = !templates.length;
+    resetTrialResult();
+    trialDialog.showModal();
+  }
+
+  function calculateTrial(event) {
+    event.preventDefault();
+    if (!shop.templates.length) return;
+    resetTrialResult();
+    const templateId = parseTemplateId(value("trial-template"));
+    const template = shop.templates.find(({ id }) => id === templateId);
+    const country = value("trial-country");
+    const attribute = value("trial-attribute");
+    const weight = value("trial-weight").trim();
+    const fail = (message, id) => {
+      byId("trial-error").textContent = message;
+      byId(id).focus();
+    };
+    if (!template) return fail("请选择价卡模板。", "trial-template");
+    if (!country) return fail("请选择销售国家。", "trial-country");
+    if (!attribute) return fail("请选择物流属性。", "trial-attribute");
+    const shipping = { countries: [country], attribute, weight };
+    const { prompt, rows: [result] } = quote(template, shipping, shop.commission, { includeFees: true });
+    if (prompt) return fail(prompt, "trial-weight");
+    if (result.error) {
+      byId("trial-error").textContent = result.error;
+      return;
+    }
+
+    const { item, perKg, operation, weightFee, subtotal, divisor } = result.fees;
+    byId("trial-range").textContent = result.range + " kg";
+    byId("trial-item").textContent = "€" + item + " / 件";
+    byId("trial-per-kg").textContent = "€" + perKg + " / kg";
+    byId("trial-weight-fee").textContent = "€" + weightFee;
+    byId("trial-operation").textContent = "€" + operation + " / 件";
+    byId("trial-subtotal").textContent = "€" + subtotal;
+    byId("trial-commission").textContent = shop.commission + "%";
+    byId("trial-calculation").textContent =
+      `（${item} + ${weight} × ${perKg} + ${operation}）÷（1 − ${shop.commission}%）\n` +
+      `= ${subtotal} ÷ ${divisor} ≈ €${result.amount}`;
+    byId("trial-amount").textContent = "€" + result.amount;
+    byId("trial-prompt").hidden = true;
+    for (const id of trialResultIds) byId(id).hidden = false;
   }
 
   function tableControl(control, label, required = true) {
@@ -274,7 +535,7 @@
       error.scrollIntoView({ block: "nearest" });
       return;
     }
-    const template = editingTemplate ?? { id: "template-" + nextTemplateId++, hidden: false };
+    const template = editingTemplate ?? { id: allocateTemplateId(), hidden: false };
     Object.assign(template, { name, rules });
     if (!editingTemplate) shop.templates.push(template);
     rateDialog.close();
@@ -323,7 +584,8 @@
       existing.disabled = true;
       select.add(existing, 1);
     }
-    select.value = [...select.options].some(({ value }) => value === selected) ? selected : "";
+    const optionValue = String(selected);
+    select.value = [...select.options].some(({ value }) => value === optionValue) ? optionValue : "";
     byId("manage-rates").hidden = available.length > 0;
   }
 
@@ -365,7 +627,7 @@
     const selected = [...byId("product-countries").querySelectorAll("input:checked")].map(({ value }) => value);
     if (shop.overseas && productForm.elements.shippingMode.value === "template") {
       return { mode: "template", countries: selected, attribute: value("product-attribute"),
-        templateId: value("product-template"), weight: value("product-weight").trim() };
+        templateId: parseTemplateId(value("product-template")), weight: value("product-weight").trim() };
     }
     return { mode: "manual", countries: selected, attribute: productSession.original?.shipping.attribute ?? "普货",
       defaultFee: value("default-fee").trim(), overrides: productSession.overrides };
@@ -553,6 +815,7 @@
   options(shopPicker, shops.map(({ id, name, overseas }) => [id, name + (overseas ? "" : "（非海外仓）")]), shop.id);
   shopPicker.addEventListener("change", () => {
     shop = shops.find(({ id }) => id === shopPicker.value);
+    selectedProductIds.clear();
     if (!shop.overseas && location.hash === "#rate-cards") history.replaceState(null, "", "#products");
     renderPage();
   });
@@ -568,6 +831,29 @@
   for (const control of document.querySelectorAll("[data-close]")) {
     control.addEventListener("click", () => control.closest("dialog").close());
   }
+  byId("open-trial").addEventListener("click", openTrial);
+  byId("trial-form").addEventListener("submit", calculateTrial);
+  byId("trial-form").addEventListener("input", resetTrialResult);
+  byId("product-rows").addEventListener("change", (event) => {
+    const id = event.target.dataset.selectProduct;
+    if (!id) return;
+    if (event.target.checked) selectedProductIds.add(id);
+    else selectedProductIds.delete(id);
+    updateProductSelection();
+  });
+  byId("select-all-products").addEventListener("change", (event) => {
+    selectedProductIds.clear();
+    if (event.target.checked) {
+      for (const { id } of shop.products) selectedProductIds.add(id);
+    }
+    updateProductSelection();
+  });
+  byId("bulk-change-template").addEventListener("click", () => openBulkBinding(false));
+  byId("import-product-bindings").addEventListener("click", () => openBulkBinding(true));
+  byId("bulk-target-template").addEventListener("change", renderBulkPreview);
+  byId("choose-binding-file").addEventListener("click", () => byId("binding-file").click());
+  byId("binding-file").addEventListener("change", importProductBindings);
+  byId("bulk-binding-form").addEventListener("submit", saveBulkBindings);
   byId("add-rate").addEventListener("click", () => openRate());
   byId("add-rule").addEventListener("click", () => appendRule().querySelector("select").focus());
   byId("import-rate").addEventListener("click", () => byId("rate-file").click());

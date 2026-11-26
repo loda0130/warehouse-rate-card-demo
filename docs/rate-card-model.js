@@ -5,6 +5,12 @@ const rateCard = (() => {
   const attributes = ["普货", "含电含磁", "液体", "香水", "电子烟", "刀具"];
   const templateLimit = 10;
 
+  function parseTemplateId(input) {
+    const digits = String(input ?? "").trim();
+    const id = Number(digits);
+    return /^\d+$/.test(digits) && Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+
   function decimal(input) {
     const value = String(input ?? "").trim();
     if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return null;
@@ -27,6 +33,14 @@ const rateCard = (() => {
     // Keep decimal inputs exact through the final half-up rounding to cents.
     const cents = (numerator * 200n + denominator) / (denominator * 2n);
     return String(cents / 100n) + "." + String(cents % 100n).padStart(2, "0");
+  }
+
+  function formatDecimal({ units, scale }, minimumPlaces = 0) {
+    const places = String(scale).length - 1;
+    const digits = String(units).padStart(places + 1, "0");
+    const point = digits.length - places;
+    const fraction = digits.slice(point).replace(/0+$/, "").padEnd(minimumPlaces, "0");
+    return digits.slice(0, point) + (fraction ? "." + fraction : "");
   }
 
   function money(input) {
@@ -64,7 +78,7 @@ const rateCard = (() => {
     return null;
   }
 
-  function quote(template, shipping, commission) {
+  function quote(template, shipping, commission, { includeFees = false } = {}) {
     const weight = decimal(shipping.weight);
     if (!template) return { prompt: "请选择物流价卡模板。", rows: [] };
     if (!shipping.attribute) return { prompt: "请选择商品物流属性。", rows: [] };
@@ -83,14 +97,28 @@ const rateCard = (() => {
       ));
       if (!rule) return { country, error: "计费重量未落入任何重量段" };
 
+      const item = decimal(rule.item);
       const perKg = decimal(rule.perKg);
+      const operation = decimal(rule.operation);
       const shippingFee = { units: weight.units * perKg.units, scale: weight.scale * perKg.scale };
-      const total = add(add(decimal(rule.item), shippingFee), decimal(rule.operation));
-      return {
+      const total = add(add(item, shippingFee), operation);
+      const divisor = { units: percent - rate.units, scale: percent };
+      const result = {
         country,
         range: `(${rule.lower}, ${rule.upper}]`,
-        amount: formatMoney(total.units * percent, total.scale * (percent - rate.units))
+        amount: formatMoney(total.units * divisor.scale, total.scale * divisor.units)
       };
+      if (includeFees) {
+        result.fees = {
+          item: formatDecimal(item, 2),
+          perKg: formatDecimal(perKg, 2),
+          operation: formatDecimal(operation, 2),
+          weightFee: formatDecimal(shippingFee, 2),
+          subtotal: formatDecimal(total, 2),
+          divisor: formatDecimal(divisor)
+        };
+      }
+      return result;
     });
     return { prompt: "", rows };
   }
@@ -111,19 +139,19 @@ const rateCard = (() => {
     {
       id: "europe", name: "星桥海外仓", overseas: true, commission: "15",
       templates: [
-        template("europe-standard", "欧洲标准价卡", [rule("DE", "2.00", "4.00", "0.60"), rule("FR", "2.50", "5.00", "0.40")]),
-        template("europe-legacy", "旧版欧洲价卡", [rule("DE", "3", "8", "1")], true),
-        template("europe-economy", "欧洲经济价卡", [rule("DE", "1", "3", "0.5"), rule("FR", "1.5", "4", "0.5")]),
-        template("canada-standard", "加拿大标准价卡", [rule("CA", "3.2", "6", "1")]),
-        template("netherlands-standard", "荷兰标准价卡", [rule("NL", "2", "5", "0.5")]),
-        template("spain-standard", "西班牙标准价卡", [rule("ES", "2.2", "5", "0.4")]),
-        template("germany-light", "德国轻件价卡", [rule("DE", "1.5", "4", "0.5")]),
-        template("france-light", "法国轻件价卡", [rule("FR", "1.8", "5", "0.5")]),
-        template("canada-legacy", "旧版加拿大价卡", [rule("CA", "4", "6", "1")], true)
+        template(100001, "欧洲标准价卡", [rule("DE", "2.00", "4.00", "0.60"), rule("FR", "2.50", "5.00", "0.40")]),
+        template(100002, "旧版欧洲价卡", [rule("DE", "3", "8", "1")], true),
+        template(100003, "欧洲经济价卡", [rule("DE", "1", "3", "0.5"), rule("FR", "1.5", "4", "0.5")]),
+        template(100004, "加拿大标准价卡", [rule("CA", "3.2", "6", "1")]),
+        template(100005, "荷兰标准价卡", [rule("NL", "2", "5", "0.5")]),
+        template(100006, "西班牙标准价卡", [rule("ES", "2.2", "5", "0.4")]),
+        template(100007, "德国轻件价卡", [rule("DE", "1.5", "4", "0.5")]),
+        template(100008, "法国轻件价卡", [rule("FR", "1.8", "5", "0.5")]),
+        template(100009, "旧版加拿大价卡", [rule("CA", "4", "6", "1")], true)
       ],
       products: [
         product("P-001", "商品甲 · 折叠收纳袋", {
-          mode: "template", templateId: "europe-standard", weight: "0.30", attribute: "普货", countries: ["DE", "FR"]
+          mode: "template", templateId: 100001, weight: "0.30", attribute: "普货", countries: ["DE", "FR"]
         }, { DE: "10.00", FR: "15.00" }),
         product("P-002", "商品乙 · 旅行收纳盒", {
           countries: ["DE", "FR"], attribute: "普货", defaultFee: "5.00", overrides: [{ country: "FR", fee: "6.00" }]
@@ -141,5 +169,13 @@ const rateCard = (() => {
     }
   ];
 
-  return { countries, attributes, shops, templateLimit, decimal, money, validCommission, validateRules, quote };
+  function allocateTemplateId() {
+    const ids = shops.flatMap(({ templates = [] }) => templates.map(({ id }) => id));
+    return Math.max(100000, ...ids) + 1;
+  }
+
+  return {
+    countries, attributes, shops, templateLimit, parseTemplateId, allocateTemplateId,
+    decimal, money, validCommission, validateRules, quote
+  };
 })();

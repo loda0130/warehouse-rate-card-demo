@@ -1,6 +1,8 @@
 # 标准组件
 
-交互示例见 [组件库](../docs/components.html)，完整页面布局见 [管理工作台](../docs/index.html)。先复用 `docs/styles.css` 中的组件样式，再按需求扩展。配色、间距与文字层级沿用 [DESIGN.md](DESIGN.md)。
+交互示例见 [组件库](../docs/components.html)，完整页面布局见 [管理工作台](../docs/index.html)。`docs/styles.css` 载入 `docs/ui/tokens.css` 和 `docs/ui/components.css`，示例交互位于 `docs/app.js`。配色、间距与文字层级遵循 [DESIGN.md](DESIGN.md)。
+
+页面以 `.masthead`、`.workspace`、`.breadcrumb` 和 `.page-heading` 组织。筛选区以 `.panel` 包住 `.filter-grid` 和 `.filter-actions`，可折叠区使用 `details.more-filters`，不改变现有筛选行为。表格放在 `.table-scroll` 下，表头和数据列保持对应。页脚使用 `.panel-footer` 和 `.pagination`。
 
 | 组件 | 适用场景与要求 |
 | --- | --- |
@@ -15,3 +17,5 @@
 | 侧边抽屉 | 用于补充说明或详情。提供标题、关闭按钮、Esc 关闭和焦点恢复。 |
 | 成功、失败及警告提示 | 清楚说明操作结果或可采取的后续操作。常规状态用 `role="status"`，需要及时读出的表单错误用 `role="alert"`。 |
 | 空数据及加载状态 | 区分无记录、无匹配和正在加载。异步处理中防止重复触发，并在结束时解除忙碌状态。 |
+
+组合及批量输入、复杂表头、冻结列、列设置、标签浮层、多级选择、图表和通用交互拆分属于后续复杂组件迁移。

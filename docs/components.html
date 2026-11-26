@@ -18,7 +18,7 @@
     </div>
   </header>
 
-  <div class="container workspace">
+  <div class="container workspace workspace-with-sidebar">
     <aside class="panel sidebar">
       <nav aria-label="组件导航">
         <a href="#basics">按钮和标签</a>
@@ -34,7 +34,7 @@
           <li aria-current="page">组件库</li>
         </ol>
       </nav>
-      <h1>组件库</h1>
+      <div class="page-heading"><h1>组件库</h1></div>
 
       <div class="component-stack">
         <section id="basics" class="panel" aria-labelledby="basics-heading">
@@ -65,23 +65,29 @@
             </div>
           </div>
           <form id="filters" class="filters" aria-label="筛选记录">
-            <label class="field search-field" for="record-search">
-              记录名称
-              <input id="record-search" type="search" placeholder="输入记录名称">
-            </label>
-            <label class="field status-field" for="status-filter">
-              状态
-              <select id="status-filter">
-                <option value="">全部状态</option>
-              </select>
-            </label>
-            <button class="button button-secondary" type="reset">清除筛选</button>
+            <div class="filter-grid">
+              <label class="field" for="record-search">
+                记录名称
+                <input id="record-search" type="search" placeholder="输入记录名称">
+              </label>
+              <label class="field" for="status-filter">
+                状态
+                <select id="status-filter">
+                  <option value="">全部状态</option>
+                </select>
+              </label>
+            </div>
+            <div class="filter-actions">
+              <button class="button button-secondary" type="reset">清除筛选</button>
+            </div>
             <details class="more-filters">
               <summary>更多筛选<span id="extra-filter-state"></span></summary>
-              <label class="field search-field" for="description-filter">
-                说明关键词
-                <input id="description-filter" type="search" placeholder="输入说明关键词">
-              </label>
+              <div class="filter-grid">
+                <label class="field" for="description-filter">
+                  说明关键词
+                  <input id="description-filter" type="search" placeholder="输入说明关键词">
+                </label>
+              </div>
             </details>
           </form>
 
@@ -90,9 +96,9 @@
               <thead>
                 <tr>
                   <th class="selection-cell" scope="col"><input id="select-page" type="checkbox" aria-label="全选本页记录"></th>
-                  <th scope="col">记录名称</th>
+                  <th scope="col" class="name-column">记录名称</th>
                   <th scope="col">说明</th>
-                  <th scope="col">状态</th>
+                  <th scope="col" class="status-column">状态</th>
                   <th scope="col" class="action-cell">操作</th>
                 </tr>
               </thead>

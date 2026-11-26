@@ -1,7 +1,7 @@
 "use strict";
 
 const rateCardXlsx = (() => {
-  const { countries, attributes, decimal, validateRules } = rateCard;
+  const { countries, attributes, decimal, validateRules, parseTemplateId } = rateCard;
   const columns = [
     ["country", "销售国家(国家二字码参见sheet2)", "销售国家", 34],
     ["attribute", "物流属性(枚举值参见sheet3)", "物流属性", 31],
@@ -71,7 +71,7 @@ const rateCardXlsx = (() => {
   }
 
   function invalidWorkbook() {
-    return new Error("无法读取 .xlsx 工作簿，请检查文件或使用下载的模板。");
+    return new Error("无法读取 .xlsx 工作簿，请检查文件后重试。");
   }
 
   function zipReader(buffer) {
@@ -223,8 +223,8 @@ const rateCardXlsx = (() => {
     return digits.slice(0, point) + "." + digits.slice(point);
   }
 
-  function rulesFromSheet(sheet, strings) {
-    const rows = tags(sheet, "row").map((row, index) => {
+  function worksheetRows(sheet, strings) {
+    return tags(sheet, "row").map((row, index) => {
       const cells = new Map(tags(row, "c").map((cell) => {
         const column = cell.getAttribute("r")?.match(/^[A-Z]+/)?.[0];
         const type = cell.getAttribute("t");
@@ -241,14 +241,22 @@ const rateCardXlsx = (() => {
       }));
       return { number: Number(row.getAttribute("r")) || index + 1, cells };
     });
+  }
+
+  function findColumns(rows, fields, help = "") {
     const normalize = (title) => title.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
     const header = rows.find(({ number }) => number === 1);
     const titles = [...header?.cells ?? []].map(([column, title]) => [column, normalize(title)]);
-    const fields = columns.map(([key, title, shortTitle]) => {
+    return fields.map(([key, title, shortTitle = title]) => {
       const matches = titles.filter(([, text]) => text === normalize(title) || text === normalize(shortTitle));
-      if (matches.length !== 1) throw new Error("第 1 行应各包含一个「" + shortTitle + "」字段，请使用下载的模板。");
+      if (matches.length !== 1) throw new Error(`第 1 行应包含一个「${shortTitle}」字段。${help}`);
       return [key, matches[0][0]];
     });
+  }
+
+  async function readWorkbook(file) {
+    const rows = await readWorksheet(file);
+    const fields = findColumns(rows, columns, "请使用下载的模板。");
     const rules = [];
     const rowNumbers = [];
     for (const { number, cells } of rows) {
@@ -277,7 +285,31 @@ const rateCardXlsx = (() => {
     return rules;
   }
 
-  async function readWorkbook(file) {
+  async function readBindings(file) {
+    const rows = await readWorksheet(file);
+    const [[, productColumn], [, templateColumn]] = findColumns(rows, [
+      ["productId", "商品ID"], ["templateId", "物流模板ID"]
+    ]);
+    const entries = [];
+    const firstRowByProduct = new Map();
+    for (const { number, cells } of rows) {
+      if (number === 1) continue;
+      const productId = cells.get(productColumn) ?? "";
+      const templateText = cells.get(templateColumn) ?? "";
+      if (!productId && !templateText) continue;
+      if (!productId || !templateText) throw new Error(`第 ${number} 行须同时填写商品ID和物流模板ID。`);
+      const templateId = parseTemplateId(templateText);
+      if (templateId === null) throw new Error(`第 ${number} 行物流模板ID须填写有效的正整数。`);
+      const previous = firstRowByProduct.get(productId);
+      if (previous) throw new Error(`第 ${number} 行商品ID「${productId}」与第 ${previous} 行重复。`);
+      firstRowByProduct.set(productId, number);
+      entries.push({ productId, templateId, sourceRow: number });
+    }
+    if (!entries.length) throw new Error("表格没有换绑数据，请至少填写一行。");
+    return entries;
+  }
+
+  async function readWorksheet(file) {
     let sheet;
     let strings;
     try {
@@ -299,8 +331,8 @@ const rateCardXlsx = (() => {
     } catch {
       throw invalidWorkbook();
     }
-    return rulesFromSheet(sheet, strings);
+    return worksheetRows(sheet, strings);
   }
 
-  return { makeWorkbook, readWorkbook };
+  return { makeWorkbook, readWorkbook, readBindings };
 })();

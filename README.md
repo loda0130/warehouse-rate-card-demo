@@ -10,4 +10,6 @@
 | [组件清单](specs/COMPONENTS.md) · [验收清单](specs/CHECKLIST.md) | 通用组件及验证要求 |
 | [工作台](docs/index.html) · [组件页](docs/components.html) | 静态入口 |
 
-母模板 pm-demo-template 1.1.0，main 快照 `d5431c65478795e78a04f35dd925e7a8157c74ab`。本地在根目录运行 `python -m http.server 8000 --bind 127.0.0.1 --directory docs`，打开 [本地工作台](http://127.0.0.1:8000/)。GitHub Pages 的目标来源为 `main` 分支的 `/docs`。
+本分支采用 pm-demo-template [1.2.0](TEMPLATE_VERSION)，来源快照 `dfdafe34c81381234a765a569c815f034f222e99`。布局由 [styles.css](docs/styles.css) 加载，[设计 Token](docs/ui/tokens.css) 和 [公共组件](docs/ui/components.css) 取自同一快照。
+
+在仓库根目录运行 `python -m http.server 8080 --bind 127.0.0.1 --directory docs`，打开 [本地工作台](http://127.0.0.1:8080/)。GitHub Pages 的目标来源为 `main` 分支的 `/docs`。

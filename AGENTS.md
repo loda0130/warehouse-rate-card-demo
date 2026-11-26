@@ -13,6 +13,7 @@
 
 - 未经任务明确要求，不修改业务逻辑、字段名称或状态枚举，不删除已有功能，不进行全局重构。
 - 视觉优化保留已有业务交互与数据逻辑。功能修改遵循现有视觉规范。
+- 新项目优先复用 `docs/ui/tokens.css` 的设计 Token 和 `docs/ui/components.css` 的公共组件。修改默认视觉体系前须得到用户确认。实现与验收均按 `specs/DESIGN.md` 核对。
 - 保留已有 DOM ID、`data-*` 属性和事件绑定，除非当前任务确实需要修改。
 - 使用原生 HTML、CSS 和 JavaScript。资源使用区分大小写的相对路径，兼容 Windows、macOS 与 GitHub Pages 子目录。使用 LF 换行，无需构建、外部 CDN 或平台专用脚本。
 - 母模板保持 Private。普通非涉密业务 Demo 默认使用 Public 仓库，涉密项目使用 Private 仓库，仅本地运行或内部交付。
