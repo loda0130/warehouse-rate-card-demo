@@ -12,9 +12,13 @@
 .workspace-feedback { margin-block-start: var(--section-gap); }
 .muted { color: var(--color-muted); font-size: var(--font-table); }
 .warehouse .table-scroll td:last-child .actions { flex-wrap: nowrap; }
+:is(#rate-cards, #products) th.action-cell { width: 128px; }
+:is(#rate-rows, #product-rows) .action-cell .button { min-width: 36px; min-height: 30px; padding: 4px 6px; }
+#rate-rows .action-cell { padding-block: 8px; }
 
 /* Wide dialogs keep their footer visible while the content scrolls. */
 .wide-dialog { width: min(1000px, calc(100% - 28px)); overflow: hidden; }
+#commission-dialog, #override-dialog { width: min(470px, calc(100% - 28px)); }
 .dialog-form { display: flex; flex-direction: column; max-height: calc(85dvh - 2px); }
 .dialog-form .dialog-heading, .dialog-form .dialog-actions { flex-shrink: 0; }
 .dialog-content {
@@ -77,6 +81,7 @@ h3 { margin: 0; font-size: var(--font-base); font-weight: var(--weight-emphasis)
 
 .table-scroll .rule-table { min-width: 810px; }
 .table-scroll .rule-table th.action-cell { width: 68px; }
+.rule-table .field :is(input, select) { border-color: color-mix(in srgb, var(--color-muted) 86%, var(--color-surface)); }
 .table-scroll .sku-table { min-width: 530px; }
 .table-scroll .sku-table td:first-child { white-space: nowrap; }
 .table-scroll .rule-table td, .table-scroll .sku-table td { padding-block: 6px; vertical-align: middle; }
@@ -101,4 +106,5 @@ h3 { margin: 0; font-size: var(--font-base); font-weight: var(--weight-emphasis)
 
 @media (pointer: coarse) {
   .choice-group label, label.choice-group { min-height: var(--control-min-height); }
+  :is(#rate-rows, #product-rows) .action-cell .button { min-height: 40px; }
 }

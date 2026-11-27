@@ -71,7 +71,9 @@ const rateCardXlsx = (() => {
   }
 
   function invalidWorkbook() {
-    return new Error("无法读取 .xlsx 工作簿，请检查文件后重试。");
+    const error = new Error("无法读取 .xlsx 工作簿，请检查文件后重试。");
+    error.code = "INVALID_WORKBOOK";
+    return error;
   }
 
   function zipReader(buffer) {

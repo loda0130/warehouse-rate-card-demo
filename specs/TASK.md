@@ -108,6 +108,47 @@
 - Windows Chrome 和 Edge 通过 A12。在两店交替创建获得 `100010`、`100011`、`100012`。改名和隐藏保留编号，Excel 数值及纯数字文本均可导入。小数、旧字母编号和其他店铺的模板 ID 均被拦截。
 - A1–A11 和价卡 Excel 导入导出回归通过。修改 `docs/index.html`、`docs/rate-card-model.js`、`docs/warehouse.js`、`docs/rate-card-xlsx.js` 及 PRD、DESIGN、TASK 和 CHANGELOG。
 
+## 2026-11-27 合并前复查
+
+在 `ui-template-v2` 以 `7597b9c` 为 B 基线开始，工作区起始干净。Windows 实测使用 Chrome 157.0.8103.80 和 Edge 158.0.4370.45，截图由 Chrome 本地 HTTP 运行生成。下列尺寸为 CSS 像素。
+
+### 修复和实测
+
+| 检查项 | B 基线 | 修复后及实测 |
+| --- | --- | --- |
+| P1-01 · 价卡操作命中区 | 编辑、隐藏 24×22，取消隐藏 48×22 | 编辑、隐藏 36×30，取消隐藏 60×30。按钮间隔 8，Tab 焦点描边 2。 |
+| P1-01 · 价卡列表密度 | 操作列 110，1440 和 1280 宽度下末行底部 y=727 | 操作列 128，价卡操作单元格垂直内边距由 12 调为 8。两种视口末行底部仍为 y=727，九行完整可见。模板 ID 列分别为 271 和 236，前后同宽且无裁切。 |
+| P1-01 · 商品列表操作 | 编辑 24×22，单独调价 48×22 | 编辑 36×30，单独调价 60×30。测试按钮边缘触发及 Esc 后焦点回位。 |
+| P2-01 · 佣金率与国家运费 | 桌面宽度 650 | 桌面宽度 470，在 390×844 视口中实测为 358。字段、错误提示及底部动作均在视口内。国家运费子弹窗 Esc 返回父表原按钮，确认修改后回到该国运费行。 |
+| P2-02 · Excel 读取失败 | 两种导入均提示检查文件 | 损坏工作簿在费率导入额外提示上方「模板下载」。商品换绑仍显示通用读取错误。合法费率导出文件可导回，损坏文件保留当前费率条目和未保存的模板名称。 |
+| P2-03 · 费率控件边界 | 数值输入和下拉的默认边界 `#E6EBF2` | 默认边界 `#8592A5`，控件字号仍为 13px，焦点描边仍为 2px。两种桌面视口的数值框和下拉均能与静态文本区分。 |
+
+P1-01 在每个浏览器的 1440×900 与 1280×800 视口，分别对首行、中部行及末行做两轮编辑、隐藏和取消隐藏。点击按钮下边缘内侧，核对编辑弹窗回显对应模板名、状态只改变目标行，以及关闭或复原后焦点回到相应按钮。
+
+模板编辑与商品调价弹窗在两个桌面尺寸下宽度均为 1000px。1440×900 调价首屏保留德国与法国当前、试算运费。1280×800 与 B 基线一样，需要滚动弹窗内容查看运费行。A1–A12、费率 Excel 往返、价格试算和批量换绑回归通过。
+
+### 对照截图
+
+| 场景 | 1440×900 | 1280×800 |
+| --- | --- | --- |
+| 价卡列表与首行键盘焦点 | [B 基线](references/ui-template-v2-review/before-rates-1440.png) · [修复后](references/ui-template-v2-review/after-rates-1440.png) | [B 基线](references/ui-template-v2-review/before-rates-1280.png) · [修复后](references/ui-template-v2-review/after-rates-1280.png) |
+| 费率编辑数值框和下拉 | [B 基线](references/ui-template-v2-review/before-rules-1440.png) · [修复后](references/ui-template-v2-review/after-rules-1440.png) | [B 基线](references/ui-template-v2-review/before-rules-1280.png) · [修复后](references/ui-template-v2-review/after-rules-1280.png) |
+
+390×844 校验截图：[佣金率](references/ui-template-v2-review/after-commission-390.png) · [国家运费](references/ui-template-v2-review/after-country-390.png)。
+
+### P2-04 发布交接
+
+公开 [演示入口 /docs/](https://loda0130.github.io/warehouse-rate-card-demo/docs/) 及其 CSS、业务 JS、计价脚本和 Excel 脚本均返回 HTTP 200。[根地址](https://loda0130.github.io/warehouse-rate-card-demo/) 返回 Jekyll 渲染的仓库说明。公开 [部署记录](https://api.github.com/repos/loda0130/warehouse-rate-card-demo/deployments/8100339764) 指向 `main` 的 `7597b9c`，与根页资源标注的提交一致。
+
+README 约定由 `main` 的 `/docs` 发布。匿名 Pages 设置接口返回 404，请发布负责人在 Settings → Pages 核对实际 Source、分支和目录，并确认期望根地址还是 `/docs/` 作为长期演示落地页。
+
+### 母模板候选建议（另报）
+
+- 紧凑行按钮可增加命中区变体，参考本次桌面最小 36×30、粗指针设备最小高 40，并验证表格行密度。
+- 短表单可增加响应式 470px 宽度变体，供佣金率、国家运费等少字段场景使用。
+
+本轮修改 `docs/warehouse.css`、`docs/warehouse.js`、`docs/rate-card-xlsx.js`、`specs/TASK.md`、`specs/CHANGELOG.md`，并新增上述 10 张截图。改动留在实验分支工作区，待确认后提交。
+
 ## 交接
 
 业务仓库 `loda0130/warehouse-rate-card-demo`，实验分支 `ui-template-v2`，基线提交 `d510509`。重绘、截图和验收记录留在工作区，等待用户验收。待核验项为 macOS／Safari、移动真机，以及 GitHub Pages 发布目录配置和部署后的交互入口。

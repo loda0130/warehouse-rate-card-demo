@@ -491,7 +491,9 @@
     } catch (problem) {
       if (!isCurrent()) return;
       status.textContent = "";
-      error.textContent = problem.message;
+      error.textContent = problem.code === "INVALID_WORKBOOK"
+        ? problem.message + "可点击上方「模板下载」重新填写。"
+        : problem.message;
     } finally {
       if (isCurrent()) {
         setRateImportBusy(false);
